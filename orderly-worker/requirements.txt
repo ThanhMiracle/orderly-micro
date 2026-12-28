@@ -1,0 +1,4 @@
+psycopg[binary]==3.3.11
+httpx==0.28.1
+redis==8.2.1
+pika==1.5.2

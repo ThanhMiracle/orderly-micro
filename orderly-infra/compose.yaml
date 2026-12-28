@@ -1,0 +1,157 @@
+name: orderly-food
+
+x-app: &app
+  restart: unless-stopped
+  depends_on:
+    postgres: {condition: service_healthy}
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+    interval: 10s
+    timeout: 6s
+    start_period: 15s
+    retries: 8
+
+x-s3: &s3
+  S3_ENDPOINT: http://localstack:4566
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: orderly
+      POSTGRES_PASSWORD: local_postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d orderly"]
+      interval: 4s
+      timeout: 4s
+      retries: 25
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [cache:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: orderly
+      RABBITMQ_DEFAULT_PASS: local_rabbit
+    volumes: [queue:/var/lib/rabbitmq]
+    ports: ["127.0.0.1:${RABBIT_PORT:-15672}:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 8s
+      timeout: 8s
+      retries: 20
+
+  localstack:
+    image: localstack/localstack:4.14.0
+    environment:
+      SERVICES: s3
+      DISABLE_EVENTS: "1"
+      AWS_DEFAULT_REGION: ap-southeast-1
+    ports: ["127.0.0.1:${S3_PORT:-4566}:4566"]
+    healthcheck:
+      test: ["CMD-SHELL", "awslocal s3api list-buckets >/dev/null"]
+      interval: 8s
+      timeout: 7s
+      retries: 20
+
+  auth:
+    build: ../orderly-auth
+    image: orderly/auth:local
+    <<: *app
+    environment:
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+  products:
+    build: ../orderly-products
+    image: orderly/products:local
+    <<: *app
+    environment: *s3
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      localstack: {condition: service_healthy}
+  cart:
+    build: ../orderly-cart
+    image: orderly/cart:local
+    <<: *app
+    depends_on:
+      redis: {condition: service_healthy}
+  inventory:
+    build: ../orderly-inventory
+    image: orderly/inventory:local
+    <<: *app
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  payments:
+    build: ../orderly-payments
+    image: orderly/payments:local
+    <<: *app
+  shipping:
+    build: ../orderly-shipping
+    image: orderly/shipping:local
+    <<: *app
+  orders:
+    build: ../orderly-orders
+    image: orderly/orders:local
+    <<: *app
+    environment: *s3
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      localstack: {condition: service_healthy}
+  notifications:
+    build: ../orderly-notifications
+    image: orderly/notifications:local
+    <<: *app
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+  worker:
+    build: ../orderly-worker
+    image: orderly/worker:local
+    restart: unless-stopped
+    depends_on:
+      orders: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      inventory: {condition: service_healthy}
+      cart: {condition: service_healthy}
+      payments: {condition: service_healthy}
+      shipping: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+  web:
+    build: ../orderly-web
+    image: orderly/web:local
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:80"]
+    restart: unless-stopped
+    depends_on:
+      auth: {condition: service_healthy}
+      orders: {condition: service_healthy}
+      cart: {condition: service_healthy}
+      inventory: {condition: service_healthy}
+      shipping: {condition: service_healthy}
+      products: {condition: service_healthy}
+      notifications: {condition: service_healthy}
+      worker: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 8s
+      timeout: 4s
+      retries: 10
+
+volumes:
+  pgdata:
+  queue:
+  cache:
