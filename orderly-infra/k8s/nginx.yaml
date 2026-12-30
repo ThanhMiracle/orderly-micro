@@ -1,0 +1,42 @@
+---
+# Source: orderly/templates/nginx.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-nginx
+data:
+  default.conf: |
+    # Resolve ClusterIP service names at startup using the pod's DNS search path.
+    upstream auth { server auth:8000; }
+    upstream cart { server cart:8000; }
+    upstream inventory { server inventory:8000; }
+    upstream notifications { server notifications:8000; }
+    upstream orders { server orders:8000; }
+    upstream payments { server payments:8000; }
+    upstream products { server products:8000; }
+    upstream shipping { server shipping:8000; }
+    server {
+        listen 80;
+        server_name _;
+        root /usr/share/nginx/html;
+        index index.html;
+        client_max_body_size 64k;
+        add_header X-Content-Type-Options nosniff;
+        location = /health { return 200 "OK"; }
+        location ~ ^/api/products(/[0-9]+)?$ {
+            client_max_body_size 1m;
+            proxy_set_header Host $host;
+            proxy_pass http://products;
+        }
+        location ~ ^/api/(auth|cart|inventory|notifications|orders|payments|products|shipping)(/|$) {
+            set $service $1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_buffering off;
+            proxy_read_timeout 90s;
+            proxy_pass http://$service;
+        }
+        location /api/ { return 404; }
+        location /internal/ { return 404; }
+        location / { try_files $uri /index.html; }
+    }

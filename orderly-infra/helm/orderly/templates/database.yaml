@@ -1,0 +1,15 @@
+{{- $db := .Values.externalDatabase -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: external-database
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  PGHOST: {{ required "externalDatabase.host is required" $db.host | quote }}
+  PGPORT: {{ $db.port | quote }}
+  PGDATABASE: {{ required "externalDatabase.name is required" $db.name | quote }}
+  PGSSLMODE: {{ $db.sslMode | quote }}
+  {{- if $db.caSecret }}
+  PGSSLROOTCERT: /etc/postgresql/ca.crt
+  {{- end }}

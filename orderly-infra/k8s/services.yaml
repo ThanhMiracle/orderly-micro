@@ -1,0 +1,231 @@
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+  labels:
+    app.kubernetes.io/name: auth
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app.kubernetes.io/name: auth
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart
+  labels:
+    app.kubernetes.io/name: cart
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app.kubernetes.io/name: cart
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory
+  labels:
+    app.kubernetes.io/name: inventory
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app.kubernetes.io/name: inventory
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: localstack
+  labels:
+    app.kubernetes.io/name: localstack
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app.kubernetes.io/name: localstack
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: http
+      port: 4566
+      targetPort: 4566
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: notifications
+  labels:
+    app.kubernetes.io/name: notifications
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app.kubernetes.io/name: notifications
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+  labels:
+    app.kubernetes.io/name: orders
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app.kubernetes.io/name: orders
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+  labels:
+    app.kubernetes.io/name: payments
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app.kubernetes.io/name: payments
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: products
+  labels:
+    app.kubernetes.io/name: products
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app.kubernetes.io/name: products
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  labels:
+    app.kubernetes.io/name: rabbitmq
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: rabbitmq
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+    - {name: management, port: 15672, targetPort: 15672}
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: tcp
+      port: 6379
+      targetPort: 6379
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: shipping
+  labels:
+    app.kubernetes.io/name: shipping
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app.kubernetes.io/name: shipping
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+# Source: orderly/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: orderly
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80

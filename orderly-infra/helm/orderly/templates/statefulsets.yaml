@@ -1,0 +1,65 @@
+{{- range $name := list "redis" "rabbitmq" }}
+{{- $ctx := dict "name" $name "root" $ }}
+{{- $config := index $.Values $name }}
+{{- $path := index (dict "redis" "/data" "rabbitmq" "/var/lib/rabbitmq") $name }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "orderly.selector" $ctx | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "orderly.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "orderly.selector" $ctx | nindent 8 }}
+    spec:
+      {{- include "orderly.pod" $ | nindent 6 }}
+      containers:
+        - name: {{ $name }}
+          image: {{ $config.image | quote }}
+          resources:
+            {{- toYaml $config.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ $path }}
+            {{- if eq $name "redis" }}
+          args: ["redis-server", "--appendonly", "yes"]
+          ports:
+            - {name: tcp, containerPort: 6379}
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            {{- else }}
+          env:
+            - {name: RABBITMQ_DEFAULT_USER, value: orderly}
+            - name: RABBITMQ_DEFAULT_PASS
+              {{- include "orderly.secret" (dict "root" $ "key" "RABBITMQ_PASSWORD") | nindent 14 }}
+          ports:
+            - {name: amqp, containerPort: 5672}
+            - {name: management, containerPort: 15672}
+          readinessProbe:
+            tcpSocket: {port: amqp}
+            {{- end }}
+            timeoutSeconds: 5
+            periodSeconds: 5
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $.Values.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $config.size | quote }}
+{{- end }}

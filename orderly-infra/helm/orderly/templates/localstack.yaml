@@ -1,0 +1,37 @@
+{{- $ctx := dict "name" "localstack" "root" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: localstack
+  labels:
+    {{- include "orderly.selector" $ctx | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- include "orderly.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "orderly.selector" $ctx | nindent 8 }}
+    spec:
+      {{- include "orderly.pod" . | nindent 6 }}
+      containers:
+        - name: localstack
+          image: {{ .Values.localstack.image | quote }}
+          env:
+            - {name: SERVICES, value: s3}
+            - {name: DISABLE_EVENTS, value: "1"}
+            - {name: AWS_DEFAULT_REGION, value: ap-southeast-1}
+          ports:
+            - {name: http, containerPort: 4566}
+          resources:
+            {{- toYaml .Values.localstack.resources | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: ["awslocal", "s3api", "list-buckets"]
+            timeoutSeconds: 8
+            periodSeconds: 15

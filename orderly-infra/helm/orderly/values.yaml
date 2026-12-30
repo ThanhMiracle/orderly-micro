@@ -1,0 +1,66 @@
+# The Python clients use short DNS names. Install one release per namespace.
+image:
+  repository: orderly
+  tag: local
+  # GitOps pins tags independently. Local installs keep the shared tag fallback.
+  tags: {}
+  onlyTagged: false
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+existingSecret: orderly-secrets
+adminUsername: admin
+# Optional NodePort for a local kind cluster. Zero keeps web as ClusterIP.
+webNodePort: 0
+
+# External PostgreSQL only. Set the endpoint before deploying.
+externalDatabase:
+  host: postgres.example.invalid
+  port: 5432
+  name: orderly
+  sslMode: require
+  # Optional Secret containing ca.crt for verify-ca or verify-full.
+  caSecret: ""
+
+# Set to the name of a StorageClass, or use the cluster default.
+storageClass: ""
+redis:
+  image: redis:7-alpine
+  size: 1Gi
+  resources: &statefulResources
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 768Mi}
+rabbitmq:
+  image: rabbitmq:4-management-alpine
+  size: 2Gi
+  resources: *statefulResources
+localstack:
+  image: localstack/localstack:4.14.0
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+
+apps:
+  auth: {database: auth}
+  products: {database: products, redis: true, s3: true}
+  cart: {redis: true}
+  inventory: {database: inventory, redis: true}
+  orders: {database: orders, redis: true, s3: true}
+  payments: {database: payments}
+  shipping: {database: shipping}
+  notifications: {database: notifications, amqp: true}
+  worker: {database: orders, redis: true, amqp: true}
+  web:
+    resources:
+      requests: {cpu: 25m, memory: 32Mi}
+      limits: {memory: 128Mi}
+
+resources:
+  requests: {cpu: 50m, memory: 96Mi}
+  limits: {memory: 384Mi}
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  annotations: {}
+  tlsSecret: ""

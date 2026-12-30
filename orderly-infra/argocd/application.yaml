@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orderly
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ThanhMiracle/orderly-micro.git
+    targetRevision: gitops
+    path: .
+    helm:
+      releaseName: orderly
+      valueFiles:
+        - values-deploy.yaml
+        - values-ci.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orderly
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

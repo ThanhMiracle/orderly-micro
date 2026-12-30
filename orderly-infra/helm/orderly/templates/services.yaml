@@ -1,0 +1,35 @@
+{{- $ports := dict "redis" 6379 "rabbitmq" 5672 "localstack" 4566 }}
+{{- range $name, $_ := omit .Values.apps "worker" }}
+  {{- $_ := set $ports $name (ternary 80 8000 (eq $name "web")) }}
+{{- end }}
+{{- range $name, $port := $ports }}
+{{- $ctx := dict "name" $name "root" $ }}
+{{- $nodePort := and (eq $name "web") $.Values.webNodePort }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "orderly.selector" $ctx | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  {{- if has $name (list "redis" "rabbitmq") }}
+  clusterIP: None
+  {{- else if $nodePort }}
+  type: NodePort
+  {{- end }}
+  selector:
+    {{- include "orderly.selector" $ctx | nindent 4 }}
+  ports:
+    - name: {{ get (dict "rabbitmq" "amqp" "redis" "tcp") $name | default "http" }}
+      port: {{ $port }}
+      targetPort: {{ $port }}
+      {{- if $nodePort }}
+      nodePort: {{ $nodePort }}
+      {{- end }}
+    {{- if eq $name "rabbitmq" }}
+    - {name: management, port: 15672, targetPort: 15672}
+    {{- end }}
+{{- end }}

@@ -1,0 +1,891 @@
+---
+# Source: orderly/templates/apps.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  labels:
+    app.kubernetes.io/name: auth
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: auth
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: auth
+        app.kubernetes.io/instance: orderly
+      annotations:
+        checksum/database: fca4e1ea2665d0e48f377759dc4c1ca4ee1d629c22a4beda89222df1110cb5fe
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-dependencies
+          image: "orderly/auth:local"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: external-database}
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              for address in sys.argv[1:]:
+                  host, port = address.rsplit(":", 1)
+                  for attempt in range(60):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"Timed out waiting for {address}")
+            - "$(PGHOST):$(PGPORT)"
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: auth
+          image: "orderly/auth:local"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          envFrom:
+            - configMapRef: {name: external-database}
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: PG_AUTH
+            - name: ADMIN_USERNAME
+              value: "admin"
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: ADMIN_PASSWORD
+          ports:
+            - {name: http, containerPort: 8000}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+---
+# Source: orderly/templates/apps.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart
+  labels:
+    app.kubernetes.io/name: cart
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cart
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cart
+        app.kubernetes.io/instance: orderly
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-dependencies
+          image: "orderly/cart:local"
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              for address in sys.argv[1:]:
+                  host, port = address.rsplit(":", 1)
+                  for attempt in range(60):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"Timed out waiting for {address}")
+            - redis:6379
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: cart
+          image: "orderly/cart:local"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          env:
+            - name: REDIS_HOST
+              value: redis
+          ports:
+            - {name: http, containerPort: 8000}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+---
+# Source: orderly/templates/apps.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+  labels:
+    app.kubernetes.io/name: inventory
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: inventory
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: inventory
+        app.kubernetes.io/instance: orderly
+      annotations:
+        checksum/database: fca4e1ea2665d0e48f377759dc4c1ca4ee1d629c22a4beda89222df1110cb5fe
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-dependencies
+          image: "orderly/inventory:local"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: external-database}
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              for address in sys.argv[1:]:
+                  host, port = address.rsplit(":", 1)
+                  for attempt in range(60):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"Timed out waiting for {address}")
+            - "$(PGHOST):$(PGPORT)"
+            - redis:6379
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: inventory
+          image: "orderly/inventory:local"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          envFrom:
+            - configMapRef: {name: external-database}
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: PG_INVENTORY
+            - name: REDIS_HOST
+              value: redis
+          ports:
+            - {name: http, containerPort: 8000}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+---
+# Source: orderly/templates/apps.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifications
+  labels:
+    app.kubernetes.io/name: notifications
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: notifications
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: notifications
+        app.kubernetes.io/instance: orderly
+      annotations:
+        checksum/database: fca4e1ea2665d0e48f377759dc4c1ca4ee1d629c22a4beda89222df1110cb5fe
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-dependencies
+          image: "orderly/notifications:local"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: external-database}
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              for address in sys.argv[1:]:
+                  host, port = address.rsplit(":", 1)
+                  for attempt in range(60):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"Timed out waiting for {address}")
+            - "$(PGHOST):$(PGPORT)"
+            - rabbitmq:5672
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: notifications
+          image: "orderly/notifications:local"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          envFrom:
+            - configMapRef: {name: external-database}
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: PG_NOTIFICATIONS
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: RABBITMQ_PASSWORD
+            - name: AMQP_URL
+              value: "amqp://orderly:$(RABBITMQ_PASSWORD)@rabbitmq:5672/%2F"
+          ports:
+            - {name: http, containerPort: 8000}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+---
+# Source: orderly/templates/apps.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  labels:
+    app.kubernetes.io/name: orders
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: orders
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: orders
+        app.kubernetes.io/instance: orderly
+      annotations:
+        checksum/database: fca4e1ea2665d0e48f377759dc4c1ca4ee1d629c22a4beda89222df1110cb5fe
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-dependencies
+          image: "orderly/orders:local"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: external-database}
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              for address in sys.argv[1:]:
+                  host, port = address.rsplit(":", 1)
+                  for attempt in range(60):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"Timed out waiting for {address}")
+            - "$(PGHOST):$(PGPORT)"
+            - redis:6379
+            - localstack:4566
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: orders
+          image: "orderly/orders:local"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          envFrom:
+            - configMapRef: {name: external-database}
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: PG_ORDERS
+            - name: REDIS_HOST
+              value: redis
+            - name: S3_ENDPOINT
+              value: http://localstack:4566
+          ports:
+            - {name: http, containerPort: 8000}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+---
+# Source: orderly/templates/apps.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  labels:
+    app.kubernetes.io/name: payments
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: payments
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: payments
+        app.kubernetes.io/instance: orderly
+      annotations:
+        checksum/database: fca4e1ea2665d0e48f377759dc4c1ca4ee1d629c22a4beda89222df1110cb5fe
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-dependencies
+          image: "orderly/payments:local"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: external-database}
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              for address in sys.argv[1:]:
+                  host, port = address.rsplit(":", 1)
+                  for attempt in range(60):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"Timed out waiting for {address}")
+            - "$(PGHOST):$(PGPORT)"
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: payments
+          image: "orderly/payments:local"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          envFrom:
+            - configMapRef: {name: external-database}
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: PG_PAYMENTS
+          ports:
+            - {name: http, containerPort: 8000}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+---
+# Source: orderly/templates/apps.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: products
+  labels:
+    app.kubernetes.io/name: products
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: products
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: products
+        app.kubernetes.io/instance: orderly
+      annotations:
+        checksum/database: fca4e1ea2665d0e48f377759dc4c1ca4ee1d629c22a4beda89222df1110cb5fe
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-dependencies
+          image: "orderly/products:local"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: external-database}
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              for address in sys.argv[1:]:
+                  host, port = address.rsplit(":", 1)
+                  for attempt in range(60):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"Timed out waiting for {address}")
+            - "$(PGHOST):$(PGPORT)"
+            - redis:6379
+            - localstack:4566
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: products
+          image: "orderly/products:local"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          envFrom:
+            - configMapRef: {name: external-database}
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: PG_PRODUCTS
+            - name: REDIS_HOST
+              value: redis
+            - name: S3_ENDPOINT
+              value: http://localstack:4566
+          ports:
+            - {name: http, containerPort: 8000}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+---
+# Source: orderly/templates/apps.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shipping
+  labels:
+    app.kubernetes.io/name: shipping
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: shipping
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: shipping
+        app.kubernetes.io/instance: orderly
+      annotations:
+        checksum/database: fca4e1ea2665d0e48f377759dc4c1ca4ee1d629c22a4beda89222df1110cb5fe
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-dependencies
+          image: "orderly/shipping:local"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: external-database}
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              for address in sys.argv[1:]:
+                  host, port = address.rsplit(":", 1)
+                  for attempt in range(60):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"Timed out waiting for {address}")
+            - "$(PGHOST):$(PGPORT)"
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: shipping
+          image: "orderly/shipping:local"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          envFrom:
+            - configMapRef: {name: external-database}
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: PG_SHIPPING
+          ports:
+            - {name: http, containerPort: 8000}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+---
+# Source: orderly/templates/apps.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: web
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: web
+        app.kubernetes.io/instance: orderly
+      annotations:
+        checksum/nginx: 7804d7f5267bc9cc725d626df99c5f06e53a027820a1864f4838c140865f35c6
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: web
+          image: "orderly/web:local"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 25m
+              memory: 32Mi
+          ports:
+            - {name: http, containerPort: 80}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+          volumeMounts:
+            - name: nginx
+              mountPath: /etc/nginx/conf.d
+      volumes:
+        - name: nginx
+          configMap: {name: web-nginx}
+---
+# Source: orderly/templates/apps.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  labels:
+    app.kubernetes.io/name: worker
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: worker
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: worker
+        app.kubernetes.io/instance: orderly
+      annotations:
+        checksum/database: fca4e1ea2665d0e48f377759dc4c1ca4ee1d629c22a4beda89222df1110cb5fe
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-dependencies
+          image: "orderly/worker:local"
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: external-database}
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              for address in sys.argv[1:]:
+                  host, port = address.rsplit(":", 1)
+                  for attempt in range(60):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"Timed out waiting for {address}")
+            - "$(PGHOST):$(PGPORT)"
+            - redis:6379
+            - rabbitmq:5672
+            - orders:8000
+            - inventory:8000
+            - payments:8000
+            - shipping:8000
+            - cart:8000
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: worker
+          image: "orderly/worker:local"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          envFrom:
+            - configMapRef: {name: external-database}
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: PG_ORDERS
+            - name: REDIS_HOST
+              value: redis
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderly-secrets
+                  key: RABBITMQ_PASSWORD
+            - name: AMQP_URL
+              value: "amqp://orderly:$(RABBITMQ_PASSWORD)@rabbitmq:5672/%2F"

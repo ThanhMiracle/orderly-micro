@@ -1,0 +1,6 @@
+Jenkinsfile text eol=lf
+orderly-infra/jenkins/** text eol=lf
+orderly-infra/scripts/* text eol=lf
+orderly-infra/helm/** text eol=lf
+orderly-infra/k8s/** text eol=lf
+orderly-infra/argocd/** text eol=lf

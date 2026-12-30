@@ -1,0 +1,161 @@
+{{- $db := .Values.externalDatabase }}
+{{- range $name, $app := .Values.apps }}
+{{- if or (not $.Values.image.onlyTagged) (get $.Values.image.tags $name) }}
+{{- $ctx := dict "name" $name "root" $ }}
+{{- $web := eq $name "web" }}
+{{- $worker := eq $name "worker" }}
+{{- $port := ternary 80 8000 $web }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "orderly.selector" $ctx | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ ternary "2" (ternary "1" "0" $worker) $web | quote }}
+spec:
+  replicas: {{ default 1 $app.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "orderly.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "orderly.selector" $ctx | nindent 8 }}
+      {{- if $web }}
+      annotations:
+        checksum/nginx: {{ include (print $.Template.BasePath "/nginx.yaml") $ | sha256sum }}
+      {{- else if $app.database }}
+      annotations:
+        checksum/database: {{ include (print $.Template.BasePath "/database.yaml") $ | sha256sum }}
+      {{- end }}
+    spec:
+      {{- include "orderly.pod" $ | nindent 6 }}
+      {{- if not $web }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-dependencies
+          image: {{ include "orderly.image" $ctx }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          {{- if $app.database }}
+          envFrom:
+            - configMapRef: {name: external-database}
+          {{- end }}
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              for address in sys.argv[1:]:
+                  host, port = address.rsplit(":", 1)
+                  for attempt in range(60):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"Timed out waiting for {address}")
+            {{- if $app.database }}
+            - "$(PGHOST):$(PGPORT)"
+            {{- end }}
+            {{- if $app.redis }}
+            - redis:6379
+            {{- end }}
+            {{- if $app.amqp }}
+            - rabbitmq:5672
+            {{- end }}
+            {{- if $app.s3 }}
+            - localstack:4566
+            {{- end }}
+            {{- if $worker }}
+            - orders:8000
+            - inventory:8000
+            - payments:8000
+            - shipping:8000
+            - cart:8000
+            {{- end }}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "orderly.image" $ctx }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          resources:
+            {{- toYaml (default $.Values.resources $app.resources) | nindent 12 }}
+          {{- if not $web }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          {{- if $app.database }}
+          envFrom:
+            - configMapRef: {name: external-database}
+          {{- end }}
+          env:
+            {{- if $app.database }}
+            - name: PGPASSWORD
+              {{- include "orderly.secret" (dict "root" $ "key" (printf "PG_%s" (upper $app.database))) | nindent 14 }}
+            {{- end }}
+            {{- if $app.redis }}
+            - name: REDIS_HOST
+              value: redis
+            {{- end }}
+            {{- if $app.s3 }}
+            - name: S3_ENDPOINT
+              value: http://localstack:4566
+            {{- end }}
+            {{- if $app.amqp }}
+            - name: RABBITMQ_PASSWORD
+              {{- include "orderly.secret" (dict "root" $ "key" "RABBITMQ_PASSWORD") | nindent 14 }}
+            - name: AMQP_URL
+              value: "amqp://orderly:$(RABBITMQ_PASSWORD)@rabbitmq:5672/%2F"
+            {{- end }}
+            {{- if eq $name "auth" }}
+            - name: ADMIN_USERNAME
+              value: {{ $.Values.adminUsername | quote }}
+            - name: ADMIN_PASSWORD
+              {{- include "orderly.secret" (dict "root" $ "key" "ADMIN_PASSWORD") | nindent 14 }}
+            {{- end }}
+          {{- end }}
+          {{- if not $worker }}
+          ports:
+            - {name: http, containerPort: {{ $port }}}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+          {{- end }}
+          {{- if $web }}
+          volumeMounts:
+            - name: nginx
+              mountPath: /etc/nginx/conf.d
+      volumes:
+        - name: nginx
+          configMap: {name: web-nginx}
+          {{- else if and $app.database $db.caSecret }}
+          volumeMounts:
+            - name: pg-ca
+              mountPath: /etc/postgresql
+              readOnly: true
+      volumes:
+        - name: pg-ca
+          secret:
+            secretName: {{ $db.caSecret | quote }}
+            items:
+              - {key: ca.crt, path: ca.crt}
+          {{- end }}
+{{- end }}
+{{- end }}

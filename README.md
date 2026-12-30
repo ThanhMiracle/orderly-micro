@@ -1,6 +1,11 @@
 # Orderly Food
 
-Mở [hướng dẫn chạy và thiết lập tài khoản admin](orderly-infra/README.md). Các thư mục con là 11 repo Git riêng trên nhánh main. Giữ nguyên tên và vị trí các thư mục cùng cấp.
+Repo gồm 10 service ứng dụng và thư mục hạ tầng `orderly-infra`.
+
+- [Triển khai Kubernetes bằng Helm, Jenkins CI và Argo CD](orderly-infra/KUBERNETES.md)
+- [Chạy Docker Compose và thiết lập tài khoản admin](orderly-infra/README.md)
+
+## Chạy nhanh bằng Docker Compose
 
 ```bash
 cd orderly-infra

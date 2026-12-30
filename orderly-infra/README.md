@@ -1,6 +1,6 @@
 # Orderly Food • Chạy tại máy bằng Docker Compose
 
-Đây là bản lab đặt đồ ăn, đồ uống gồm 11 repo Git độc lập. Repo này quản lý hạ tầng và các bài kiểm thử liên dịch vụ. Giữ 10 repo ứng dụng cùng cấp với orderly-infra để Docker Compose tìm được từng thư mục build.
+Thư mục này quản lý hạ tầng và các bài kiểm thử liên dịch vụ. Giữ 10 thư mục ứng dụng cùng cấp với orderly-infra để Docker Compose tìm được từng thư mục build. Xem [hướng dẫn Kubernetes, Helm, Jenkins và Argo CD](KUBERNETES.md) để triển khai lên cụm.
 
 ## 1. Khởi động và tạo quản trị viên
 
@@ -118,9 +118,9 @@ Sau khi PostgreSQL lưu đơn mới hoặc thay đổi trạng thái, orders và
 
 Redis Pub/Sub không lưu lại tín hiệu đã lỡ. Giao diện đồng bộ ngay khi kết nối lại hoặc khi quay lại tab. Khi tab hiển thị, giao diện đối chiếu với API mỗi 30 giây và rút xuống 3 giây nếu mất luồng SSE. RabbitMQ tiếp tục chuyển các thông báo vào hộp thư như trước.
 
-## 3. Các repo độc lập
+## 3. Các thư mục dịch vụ
 
-| Repo | Chức năng |
+| Thư mục | Chức năng |
 | --- | --- |
 | orderly-web | React, Vite và Nginx, giao diện khách, nhân viên và admin |
 | orderly-auth | Tài khoản, phiên JWT 24 giờ, phân quyền, chi nhánh |
@@ -134,7 +134,7 @@ Redis Pub/Sub không lưu lại tín hiệu đã lỡ. Giao diện đồng bộ 
 | orderly-worker | Xử lý nền, retry, chuyển sự kiện từ outbox đến RabbitMQ |
 | orderly-infra | Compose, SQL khởi tạo PostgreSQL, ví dụ biến môi trường và kiểm thử |
 
-Mỗi thư mục có Git riêng trên nhánh main và chưa gắn remote. Không cần git init ở thư mục cha. Mỗi repo ứng dụng chỉ lấy file trong chính nó để build Docker image. Các repo có thể được đưa lên các remote riêng. Docker Compose dùng tên tag local cho lab. Ví dụ kiểm tra repo và thay riêng orders khi hệ thống đã chạy.
+Mỗi dịch vụ lấy file trong chính thư mục của nó để build Docker image. Docker Compose dùng tag local cho lab. Ví dụ kiểm tra thay đổi và build lại orders khi hệ thống đã chạy.
 
 ```bash
 git -C ../orderly-orders status
@@ -145,7 +145,7 @@ docker compose logs --tail=60 orders
 
 PostgreSQL 17 sử dụng role và schema riêng. Orders và worker cùng sở hữu vòng đời đơn và cùng truy cập schema orders. Khi sửa cấu trúc bảng, flow.py hoặc hợp đồng sự kiện, kiểm tra tương thích hai repo. Product và orders chứa mã kết nối S3 riêng. Không có đường dẫn import ra ngoài repo, Git submodule hay thư viện nội bộ cần xuất bản trước khi build.
 
-Cấu hình hiện tại cho Docker Compose nội bộ, chưa gồm CI/CD hay Kubernetes. Khi di chuyển cần điều chỉnh DNS Nginx, tên dịch vụ, thông tin kết nối và secret. Các cổng host chỉ bind loopback. Mật khẩu hạ tầng mẫu, cổng nội bộ và JWT lưu trên trình duyệt phù hợp với lab cá nhân. Không mở stack mẫu ra Internet.
+Docker Compose chỉ bind các cổng host vào loopback. Mật khẩu hạ tầng mẫu, cổng nội bộ và JWT lưu trên trình duyệt phù hợp với lab cá nhân. Không mở stack mẫu ra Internet.
 
 ## 4. Kiểm tra và vận hành
 

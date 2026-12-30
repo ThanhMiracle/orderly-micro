@@ -1,0 +1,46 @@
+---
+# Source: orderly/templates/localstack.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: localstack
+  labels:
+    app.kubernetes.io/name: localstack
+    app.kubernetes.io/instance: orderly
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: localstack
+      app.kubernetes.io/instance: orderly
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: localstack
+        app.kubernetes.io/instance: orderly
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: localstack
+          image: "localstack/localstack:4.14.0"
+          env:
+            - {name: SERVICES, value: s3}
+            - {name: DISABLE_EVENTS, value: "1"}
+            - {name: AWS_DEFAULT_REGION, value: ap-southeast-1}
+          ports:
+            - {name: http, containerPort: 4566}
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          readinessProbe:
+            exec:
+              command: ["awslocal", "s3api", "list-buckets"]
+            timeoutSeconds: 8
+            periodSeconds: 15
