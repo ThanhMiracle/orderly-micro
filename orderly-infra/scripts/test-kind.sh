@@ -13,6 +13,7 @@ cleanup() {
         kubectl -n orderly get events --field-selector type=Warning | tail -25
     fi
     if [[ -n ${forward_pid:-} ]]; then kill "$forward_pid" 2>/dev/null; fi
+    if [[ -n ${redis_id:-} ]]; then docker rm -f -v "$redis_id" >/dev/null; fi
     if [[ -n ${database_id:-} ]]; then docker rm -f -v "$database_id" >/dev/null; fi
     kind delete cluster --name "$cluster"
     rm -rf -- "$tmp"
@@ -37,7 +38,24 @@ for i in {1..60}; do
 done
 PGPORT=5544 python3 scripts/init-db.py --test-container "$database_id"
 
+# Use an authenticated Redis outside the cluster, never the Proxmox VM.
+REDISCLI_AUTH=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
+export REDISCLI_AUTH
+redis_id=$(docker run -d --network kind --name "$cluster-redis" --user redis \
+    -e REDISCLI_AUTH redis:7-alpine sh -ec 'printf "requirepass %s\n" "$REDISCLI_AUTH" | redis-server -')
+redis_host=$(docker inspect -f '{{.NetworkSettings.Networks.kind.IPAddress}}' "$redis_id")
+[[ -n $redis_host ]]
+printf '%s' "$REDISCLI_AUTH" | kubectl -n orderly create secret generic orderly-redis \
+    --from-file=REDIS_PASSWORD=/dev/stdin
+unset REDISCLI_AUTH
+for i in {1..30}; do
+    if [[ $(docker exec "$redis_id" redis-cli ping) == PONG ]]; then break; fi
+    if [[ $i == 30 ]]; then echo "Test Redis did not respond to PING" >&2; exit 1; fi
+    sleep 1
+done
+
 helm install orderly helm/orderly -n orderly --wait --timeout 8m \
+    --set-string "redis.externalHost=$redis_host" \
     --set-string "externalDatabase.host=$db_host" \
     --set externalDatabase.port=5544,externalDatabase.sslMode=disable \
     --set-string externalDatabase.name=orderly,externalDatabase.caSecret=,adminUsername=admin \

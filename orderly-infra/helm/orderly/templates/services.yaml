@@ -1,4 +1,4 @@
-{{- $ports := dict "redis" 6379 "rabbitmq" 5672 "localstack" 4566 }}
+{{- $ports := dict "rabbitmq" 5672 "localstack" 4566 }}
 {{- range $name, $_ := omit .Values.apps "worker" }}
   {{- $_ := set $ports $name (ternary 80 8000 (eq $name "web")) }}
 {{- end }}
@@ -15,7 +15,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
-  {{- if has $name (list "redis" "rabbitmq") }}
+  {{- if eq $name "rabbitmq" }}
   clusterIP: None
   {{- else if $nodePort }}
   type: NodePort
@@ -23,7 +23,7 @@ spec:
   selector:
     {{- include "orderly.selector" $ctx | nindent 4 }}
   ports:
-    - name: {{ get (dict "rabbitmq" "amqp" "redis" "tcp") $name | default "http" }}
+    - name: {{ ternary "amqp" "http" (eq $name "rabbitmq") }}
       port: {{ $port }}
       targetPort: {{ $port }}
       {{- if $nodePort }}

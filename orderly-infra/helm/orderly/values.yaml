@@ -24,15 +24,15 @@ externalDatabase:
 # Set to the name of a StorageClass, or use the cluster default.
 storageClass: ""
 redis:
-  image: redis:7-alpine
-  size: 1Gi
-  resources: &statefulResources
-    requests: {cpu: 100m, memory: 128Mi}
-    limits: {memory: 768Mi}
+  # Redis runs on redis-01 outside Kubernetes. Override for isolated tests.
+  externalHost: 192.168.1.110
+  authSecret: orderly-redis
 rabbitmq:
   image: rabbitmq:4-management-alpine
   size: 2Gi
-  resources: *statefulResources
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 768Mi}
 localstack:
   image: localstack/localstack:4.14.0
   resources:

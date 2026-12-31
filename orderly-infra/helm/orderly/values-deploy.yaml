@@ -1,3 +1,21 @@
-# Overrides for the target cluster. Jenkins generates values-ci.yaml separately.
+# Proxmox lab. Jenkins also reads image.repository for docker build/login/push.
+image:
+  repository: 192.168.1.105/orderly
 imagePullSecrets:
-  - name: ghcr-pull
+  - name: harbor-pull
+externalDatabase:
+  host: 192.168.1.109
+  sslMode: require
+redis:
+  externalHost: 192.168.1.110
+  authSecret: orderly-redis
+storageClass: nfs-shared
+rabbitmq:
+  # rabbitmq:4-management-alpine. Avoid startup chown on root-squashed NFS.
+  securityContext: {runAsUser: 100, runAsGroup: 101, runAsNonRoot: true}
+ingress:
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  enabled: true
+  className: haproxy
+  host: orderly.lab

@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/ThanhMiracle/orderly-micro.git
-    targetRevision: gitops
+    targetRevision: refs/heads/gitops
     path: .
     helm:
       releaseName: orderly
@@ -15,14 +15,13 @@ spec:
         - values-deploy.yaml
         - values-ci.yaml
   destination:
-    server: https://kubernetes.default.svc
+    server: https://192.168.1.100:8443
     namespace: orderly
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
-      - CreateNamespace=true
       - PruneLast=true
     retry:
       limit: 5

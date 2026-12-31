@@ -176,26 +176,6 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: redis
-  labels:
-    app.kubernetes.io/name: redis
-    app.kubernetes.io/instance: orderly
-  annotations:
-    argocd.argoproj.io/sync-wave: "-1"
-spec:
-  clusterIP: None
-  selector:
-    app.kubernetes.io/name: redis
-    app.kubernetes.io/instance: orderly
-  ports:
-    - name: tcp
-      port: 6379
-      targetPort: 6379
----
-# Source: orderly/templates/services.yaml
-apiVersion: v1
-kind: Service
-metadata:
   name: shipping
   labels:
     app.kubernetes.io/name: shipping

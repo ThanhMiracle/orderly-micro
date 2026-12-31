@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 host = os.getenv("REDIS_HOST", "redis")
 log = logging.getLogger(__name__)
 events = redis.Redis(
+    password=os.getenv("REDIS_PASSWORD"),
     host=host,
     socket_connect_timeout=0.5,
     socket_timeout=0.5,
@@ -38,6 +39,7 @@ def menu_stream(branch, actor, authorization):
     async def updates():
         try:
             async with async_redis.Redis(
+                password=os.getenv("REDIS_PASSWORD"),
                 host=host, socket_connect_timeout=2, socket_timeout=20, decode_responses=True
             ) as client, client.pubsub() as sub:
                 await sub.subscribe(*channels)

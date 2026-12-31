@@ -142,7 +142,7 @@ spec:
                           time.sleep(2)
                   else:
                       sys.exit(f"Timed out waiting for {address}")
-            - redis:6379
+            - 192.168.1.110:6379
           resources:
             requests: {cpu: 10m, memory: 16Mi}
             limits: {memory: 64Mi}
@@ -161,7 +161,12 @@ spec:
             capabilities: {drop: ["ALL"]}
           env:
             - name: REDIS_HOST
-              value: redis
+              value: "192.168.1.110"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "orderly-redis"
+                  key: REDIS_PASSWORD
           ports:
             - {name: http, containerPort: 8000}
           startupProbe:
@@ -228,7 +233,7 @@ spec:
                   else:
                       sys.exit(f"Timed out waiting for {address}")
             - "$(PGHOST):$(PGPORT)"
-            - redis:6379
+            - 192.168.1.110:6379
           resources:
             requests: {cpu: 10m, memory: 16Mi}
             limits: {memory: 64Mi}
@@ -254,7 +259,12 @@ spec:
                   name: orderly-secrets
                   key: PG_INVENTORY
             - name: REDIS_HOST
-              value: redis
+              value: "192.168.1.110"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "orderly-redis"
+                  key: REDIS_PASSWORD
           ports:
             - {name: http, containerPort: 8000}
           startupProbe:
@@ -419,7 +429,7 @@ spec:
                   else:
                       sys.exit(f"Timed out waiting for {address}")
             - "$(PGHOST):$(PGPORT)"
-            - redis:6379
+            - 192.168.1.110:6379
             - localstack:4566
           resources:
             requests: {cpu: 10m, memory: 16Mi}
@@ -446,7 +456,12 @@ spec:
                   name: orderly-secrets
                   key: PG_ORDERS
             - name: REDIS_HOST
-              value: redis
+              value: "192.168.1.110"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "orderly-redis"
+                  key: REDIS_PASSWORD
             - name: S3_ENDPOINT
               value: http://localstack:4566
           ports:
@@ -605,7 +620,7 @@ spec:
                   else:
                       sys.exit(f"Timed out waiting for {address}")
             - "$(PGHOST):$(PGPORT)"
-            - redis:6379
+            - 192.168.1.110:6379
             - localstack:4566
           resources:
             requests: {cpu: 10m, memory: 16Mi}
@@ -632,7 +647,12 @@ spec:
                   name: orderly-secrets
                   key: PG_PRODUCTS
             - name: REDIS_HOST
-              value: redis
+              value: "192.168.1.110"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "orderly-redis"
+                  key: REDIS_PASSWORD
             - name: S3_ENDPOINT
               value: http://localstack:4566
           ports:
@@ -849,7 +869,7 @@ spec:
                   else:
                       sys.exit(f"Timed out waiting for {address}")
             - "$(PGHOST):$(PGPORT)"
-            - redis:6379
+            - 192.168.1.110:6379
             - rabbitmq:5672
             - orders:8000
             - inventory:8000
@@ -881,7 +901,12 @@ spec:
                   name: orderly-secrets
                   key: PG_ORDERS
             - name: REDIS_HOST
-              value: redis
+              value: "192.168.1.110"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "orderly-redis"
+                  key: REDIS_PASSWORD
             - name: RABBITMQ_PASSWORD
               valueFrom:
                 secretKeyRef:

@@ -14,6 +14,7 @@ def stream(audience, actor, authorization):
     async def updates():
         try:
             async with redis.Redis(
+                password=os.getenv("REDIS_PASSWORD"),
                 host=os.getenv("REDIS_HOST", "redis"),
                 socket_connect_timeout=2,
                 socket_timeout=20,

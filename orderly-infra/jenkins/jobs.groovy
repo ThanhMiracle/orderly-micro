@@ -1,16 +1,27 @@
-// The seed checks out a trusted master branch. No queue() calls here.
-def services = ['auth', 'cart', 'inventory', 'notifications', 'orders',
-                'payments', 'products', 'shipping', 'web', 'worker']
-if (!(selected in services + ['all', 'chart'])) {
-    throw new IllegalArgumentException('Unknown service')
+// Only trusted master supplies executable Jenkinsfiles. Limit write credentials to the delivery folder.
+folder('orderly-delivery') {
+    description('Admin-approved releases to orderly-lab/orderly')
 }
-def targets = selected == 'all' ? services : [selected]
-targets.each { service ->
-    pipelineJob("orderly-${service}") {
-        description(service == 'chart' ? 'Update shared Helm files, keeping all image tags.' :
-            "Build, test and promote only orderly-${service} from master.")
-        parameters {
-            booleanParam('PUBLISH', true, 'Publish to GHCR and GitOps after verification.')
+def jobs = [
+    'orderly-check': 'ci',
+    'orderly-develop': 'ci',
+    'orderly-delivery/release': 'service'
+]
+jobs.each { jobName, scriptName ->
+    pipelineJob(jobName) {
+        description(scriptName == 'ci' ? 'Validation only. No registry or deployment credentials.' :
+            'Build from master, freeze the GitOps diff and wait for Jenkins admin approval.')
+        if (jobName == 'orderly-check') {
+            parameters {
+                stringParam('BRANCH', 'develop', 'develop, feature/*, release/* or hotfix/*')
+            }
+        }
+        if (scriptName == 'service') {
+            parameters {
+                choiceParam('TARGET', ['chart', 'auth', 'cart', 'inventory', 'notifications',
+                    'orders', 'payments', 'products', 'shipping', 'web', 'worker', 'all', 'rollback'],
+                    'One service, chart only, all images + chart, or restore the previous GitOps tree.')
+            }
         }
         definition {
             cpsScm {
@@ -20,22 +31,14 @@ targets.each { service ->
                             url(repositoryUrl)
                             credentials('orderly-git')
                         }
-                        branch('*/master')
-                        if (service != 'chart') {
-                            extensions {
-                                pathRestriction {
-                                    includedRegions("orderly-${service}/.*")
-                                    excludedRegions('')
-                                }
-                            }
-                        }
+                        branch('refs/heads/master')
                     }
                 }
-                scriptPath('orderly-infra/jenkins/service.Jenkinsfile')
-                lightweight(false)
+                scriptPath("orderly-infra/jenkins/${scriptName}.Jenkinsfile")
+                lightweight(true)
             }
         }
-        if (autoBuild && service != 'chart') {
+        if (jobName == 'orderly-develop') {
             properties {
                 pipelineTriggers {
                     triggers {

@@ -1,18 +1,16 @@
-{{- range $name := list "redis" "rabbitmq" }}
-{{- $ctx := dict "name" $name "root" $ }}
-{{- $config := index $.Values $name }}
-{{- $path := index (dict "redis" "/data" "rabbitmq" "/var/lib/rabbitmq") $name }}
+{{- $ctx := dict "name" "rabbitmq" "root" . }}
+{{- $config := .Values.rabbitmq }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ $name }}
+  name: rabbitmq
   labels:
     {{- include "orderly.selector" $ctx | nindent 4 }}
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
-  serviceName: {{ $name }}
+  serviceName: rabbitmq
   replicas: 1
   selector:
     matchLabels:
@@ -24,21 +22,17 @@ spec:
     spec:
       {{- include "orderly.pod" $ | nindent 6 }}
       containers:
-        - name: {{ $name }}
+        - name: rabbitmq
           image: {{ $config.image | quote }}
+          {{- with $config.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           resources:
             {{- toYaml $config.resources | nindent 12 }}
           volumeMounts:
             - name: data
-              mountPath: {{ $path }}
-            {{- if eq $name "redis" }}
-          args: ["redis-server", "--appendonly", "yes"]
-          ports:
-            - {name: tcp, containerPort: 6379}
-          readinessProbe:
-            exec:
-              command: ["redis-cli", "ping"]
-            {{- else }}
+              mountPath: /var/lib/rabbitmq
           env:
             - {name: RABBITMQ_DEFAULT_USER, value: orderly}
             - name: RABBITMQ_DEFAULT_PASS
@@ -48,7 +42,6 @@ spec:
             - {name: management, containerPort: 15672}
           readinessProbe:
             tcpSocket: {port: amqp}
-            {{- end }}
             timeoutSeconds: 5
             periodSeconds: 5
   volumeClaimTemplates:
@@ -62,4 +55,3 @@ spec:
         resources:
           requests:
             storage: {{ $config.size | quote }}
-{{- end }}

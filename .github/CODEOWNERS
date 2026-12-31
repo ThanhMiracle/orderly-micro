@@ -1,0 +1,9 @@
+# Replace with the platform team when transferring the repository.
+/.github/                   @ThanhMiracle
+/Jenkinsfile                @ThanhMiracle
+/orderly-infra/jenkins/     @ThanhMiracle
+/orderly-infra/scripts/     @ThanhMiracle
+/orderly-infra/helm/        @ThanhMiracle
+/orderly-infra/k8s/         @ThanhMiracle
+/orderly-infra/argocd/      @ThanhMiracle
+/orderly-infra/tests/       @ThanhMiracle

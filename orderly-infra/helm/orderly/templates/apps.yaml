@@ -1,4 +1,5 @@
 {{- $db := .Values.externalDatabase }}
+{{- $redis := required "redis.externalHost is required" .Values.redis.externalHost }}
 {{- range $name, $app := .Values.apps }}
 {{- if or (not $.Values.image.onlyTagged) (get $.Values.image.tags $name) }}
 {{- $ctx := dict "name" $name "root" $ }}
@@ -63,7 +64,7 @@ spec:
             - "$(PGHOST):$(PGPORT)"
             {{- end }}
             {{- if $app.redis }}
-            - redis:6379
+            - {{ $redis }}:6379
             {{- end }}
             {{- if $app.amqp }}
             - rabbitmq:5672
@@ -103,7 +104,12 @@ spec:
             {{- end }}
             {{- if $app.redis }}
             - name: REDIS_HOST
-              value: redis
+              value: {{ $redis | quote }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "redis.authSecret is required for external Redis" $.Values.redis.authSecret | quote }}
+                  key: REDIS_PASSWORD
             {{- end }}
             {{- if $app.s3 }}
             - name: S3_ENDPOINT

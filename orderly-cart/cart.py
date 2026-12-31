@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 router = APIRouter()
 cache = redis.Redis(
+    password=os.getenv("REDIS_PASSWORD"),
     host=os.getenv("REDIS_HOST", "redis"),
     decode_responses=True,
     socket_timeout=4,
